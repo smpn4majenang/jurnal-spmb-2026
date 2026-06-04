@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jurnal Pendaftaran SPMB - SMP Negeri 4 Majenang</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts (Inter) -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght=300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- PapaParse for robust CSV Parsing -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#f0f7ff',
+                            100: '#e0effe',
+                            200: '#bae2fd',
+                            600: '#0284c7',
+                            700: '#0369a1',
+                            800: '#075985',
+                            900: '#0c4a6e',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col font-sans">
+
+    <!-- Header Section -->
+    <header class="bg-gradient-to-r from-brand-900 to-brand-700 text-white shadow-lg">
+        <div class="max-w-7xl mx-auto px-4 py-6 sm:px-6 lg:px-8">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                <div class="flex items-center gap-4">
+                    <div class="p-3 bg-white/10 rounded-xl backdrop-blur-sm border border-white/20">
+                        <svg class="w-10 h-10 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 14l9-5-9-5-9 5 9 5z"></path>
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z"></path>
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 14l9-5-9-5-9 5 9 5zm0 0v6"></path>
+                        </svg>
+                    </div>
+                    <div>
+                        <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">SMP NEGERI 4 MAJENANG</h1>
+                        <p class="text-brand-100 text-sm sm:text-base mt-1 font-medium">Jurnal Hasil Seleksi Sementara Pendaftaran SPMB / PPDB</p>
+                    </div>
+                </div>
+                <div class="flex flex-col sm:flex-row items-start sm:items-center gap-3">
+                    <span id="sync-status" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-200 border border-amber-500/30">
+                        <i class="fa-solid fa-spinner animate-spin"></i> Menghubungkan Data...
+                    </span>
+                    <button id="btn-refresh" class="w-full sm:w-auto bg-white hover:bg-slate-100 text-brand-800 font-semibold px-4 py-2 rounded-lg text-sm shadow-sm transition flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-arrows-rotate"></i> Muat Ulang Data
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 py-8 sm:px-6 lg:px-8">
+        
+        <!-- Alerts & Dynamic Notifications -->
+        <div id="alert-box" class="hidden mb-6 p-4 rounded-xl border flex items-start gap-3">
+            <div id="alert-icon" class="text-xl"></div>
+            <div class="flex-1">
+                <h4 id="alert-title" class="font-bold"></h4>
+                <p id="alert-desc" class="text-sm mt-1"></p>
+            </div>
+            <button onclick="closeAlert()" class="text-slate-400 hover:text-slate-600">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <!-- Dashboard Stats Grid -->
+        <section class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+            <!-- Total Card -->
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 flex items-center justify-between">
+                <div>
+                    <p class="text-sm font-semibold text-slate-500 uppercase tracking-wider">Total Pendaftar</p>
+                    <h3 id="stat-total" class="text-3xl font-bold mt-2 text-slate-900">-</h3>
+                    <p class="text-xs text-slate-400 mt-1">Siswa Terdata</p>
+                </div>
+                <div class="w-12 h-12 bg-blue-50 text-blue-600 rounded-xl flex items-center justify-center text-xl">
+                    <i class="fa-solid fa-users"></i>
+                </div>
+            </div>
+
+            <!-- Male Card -->
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 flex items-center justify-between">
+                <div>
+                    <p class="text-sm font-semibold text-slate-500 uppercase tracking-wider">Laki-Laki (L)</p>
+                    <h3 id="stat-male" class="text-3xl font-bold mt-2 text-slate-900">-</h3>
+                    <p id="stat-male-pct" class="text-xs text-slate-400 mt-1">- % dari daya tampung</p>
+                </div>
+                <div class="w-12 h-12 bg-sky-50 text-sky-600 rounded-xl flex items-center justify-center text-xl">
+                    <i class="fa-solid fa-mars"></i>
+                </div>
+            </div>
+
+            <!-- Female Card -->
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 flex items-center justify-between">
+                <div>
+                    <p class="text-sm font-semibold text-slate-500 uppercase tracking-wider">Perempuan (P)</p>
+                    <h3 id="stat-female" class="text-3xl font-bold mt-2 text-slate-900">-</h3>
+                    <p id="stat-female-pct" class="text-xs text-slate-400 mt-1">- % dari daya tampung</p>
+                </div>
+                <div class="w-12 h-12 bg-pink-50 text-pink-600 rounded-xl flex items-center justify-center text-xl">
+                    <i class="fa-solid fa-venus"></i>
+                </div>
+            </div>
+        </section>
+
+        <!-- Quota & Capacity Status Section -->
+        <section class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 mb-8">
+            <h4 class="font-bold text-slate-800 text-sm mb-4 flex items-center gap-2">
+                <i class="fa-solid fa-chart-pie text-brand-600"></i> Kapasitas & Daya Tampung Jalur Pendaftaran
+            </h4>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                <!-- Domisili Quota -->
+                <div class="bg-slate-50 p-4 rounded-xl border border-slate-100 flex flex-col justify-between">
+                    <div class="flex justify-between items-center mb-2">
+                        <span class="font-bold text-slate-700 text-sm">Domisili</span>
+                        <span class="text-xs font-semibold bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full">Daya Tampung: 86</span>
+                    </div>
+                    <div class="flex justify-between items-baseline mt-1 mb-2">
+                        <span id="quota-domisili-count" class="text-2xl font-extrabold text-slate-900">-</span>
+                        <span class="text-xs text-slate-400">pendaftar terisi</span>
+                    </div>
+                    <div class="w-full bg-slate-200 rounded-full h-2">
+                        <div id="quota-domisili-bar" class="bg-blue-600 h-2 rounded-full transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                    <span id="quota-domisili-pct" class="text-[10px] text-slate-500 mt-1 text-right font-medium">0% Terisi</span>
+                </div>
+
+                <!-- Afirmasi Quota -->
+                <div class="bg-slate-50 p-4 rounded-xl border border-slate-100 flex flex-col justify-between">
+                    <div class="flex justify-between items-center mb-2">
+                        <span class="font-bold text-slate-700 text-sm">Afirmasi</span>
+                        <span class="text-xs font-semibold bg-purple-100 text-purple-700 px-2 py-0.5 rounded-full">Daya Tampung: 48</span>
+                    </div>
+                    <div class="flex justify-between items-baseline mt-1 mb-2">
+                        <span id="quota-afirmasi-count" class="text-2xl font-extrabold text-slate-900">-</span>
+                        <span class="text-xs text-slate-400">pendaftar terisi</span>
+                    </div>
+                    <div class="w-full bg-slate-200 rounded-full h-2">
+                        <div id="quota-afirmasi-bar" class="bg-purple-600 h-2 rounded-full transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                    <span id="quota-afirmasi-pct" class="text-[10px] text-slate-500 mt-1 text-right font-medium">0% Terisi</span>
+                </div>
+
+                <!-- Prestasi Quota -->
+                <div class="bg-slate-50 p-4 rounded-xl border border-slate-100 flex flex-col justify-between">
+                    <div class="flex justify-between items-center mb-2">
+                        <span class="font-bold text-slate-700 text-sm">Prestasi</span>
+                        <span class="text-xs font-semibold bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full">Daya Tampung: 48</span>
+                    </div>
+                    <div class="flex justify-between items-baseline mt-1 mb-2">
+                        <span id="quota-prestasi-count" class="text-2xl font-extrabold text-slate-900">-</span>
+                        <span class="text-xs text-slate-400">pendaftar terisi</span>
+                    </div>
+                    <div class="w-full bg-slate-200 rounded-full h-2">
+                        <div id="quota-prestasi-bar" class="bg-amber-500 h-2 rounded-full transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                    <span id="quota-prestasi-pct" class="text-[10px] text-slate-500 mt-1 text-right font-medium">0% Terisi</span>
+                </div>
+
+                <!-- Mutasi Quota -->
+                <div class="bg-slate-50 p-4 rounded-xl border border-slate-100 flex flex-col justify-between">
+                    <div class="flex justify-between items-center mb-2">
+                        <span class="font-bold text-slate-700 text-sm">Mutasi / Pindah Tugas</span>
+                        <span class="text-xs font-semibold bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full">Daya Tampung: 10</span>
+                    </div>
+                    <div class="flex justify-between items-baseline mt-1 mb-2">
+                        <span id="quota-mutasi-count" class="text-2xl font-extrabold text-slate-900">-</span>
+                        <span class="text-xs text-slate-400">pendaftar terisi</span>
+                    </div>
+                    <div class="w-full bg-slate-200 rounded-full h-2">
+                        <div id="quota-mutasi-bar" class="bg-emerald-600 h-2 rounded-full transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                    <span id="quota-mutasi-pct" class="text-[10px] text-slate-500 mt-1 text-right font-medium">0% Terisi</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Ranking Section by Pathway (Jalur Pendaftaran) -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden mb-8">
+            <div class="p-6 border-b border-slate-200 bg-slate-50/50 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div>
+                    <h3 class="font-bold text-slate-800 text-base flex items-center gap-2">
+                        <i class="fa-solid fa-arrow-down-1-9 text-brand-600"></i> Jurnal Ranking Seleksi Sementara
+                    </h3>
+                    <p class="text-xs text-slate-500 mt-1">Data pendaftar diurutkan berdasarkan ketentuan masing-masing jalur seleksi.</p>
+                </div>
+                <!-- Mini Search Bar inside Ranking -->
+                <div class="relative w-full md:max-w-xs">
+                    <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                        <i class="fa-solid fa-magnifying-glass text-xs"></i>
+                    </span>
+                    <input type="text" id="ranking-search" placeholder="Cari nama siswa..." class="w-full pl-9 pr-4 py-2 bg-white border border-slate-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-brand-600 focus:border-transparent transition shadow-sm" />
+                </div>
+            </div>
+
+            <!-- Pathway Tabs Selector -->
+            <div class="flex border-b border-slate-200 overflow-x-auto bg-slate-50">
+                <button onclick="switchTab('domisili')" id="tab-domisili" class="flex-1 min-w-[120px] py-3.5 text-xs font-bold border-b-2 border-brand-600 text-brand-700 transition-all">
+                    Domisili (Quota: 86)
+                </button>
+                <button onclick="switchTab('afirmasi')" id="tab-afirmasi" class="flex-1 min-w-[120px] py-3.5 text-xs font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition-all">
+                    Afirmasi (Quota: 48)
+                </button>
+                <button onclick="switchTab('prestasi')" id="tab-prestasi" class="flex-1 min-w-[120px] py-3.5 text-xs font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition-all">
+                    Prestasi (Quota: 48)
+                </button>
+                <button onclick="switchTab('mutasi')" id="tab-mutasi" class="flex-1 min-w-[120px] py-3.5 text-xs font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition-all">
+                    Mutasi (Quota: 10)
+                </button>
+            </div>
+
+            <!-- Table Container for Ranked List -->
+            <div class="overflow-x-auto w-full">
+                <table class="w-full text-left border-collapse">
+                    <thead class="bg-slate-50 text-slate-700 text-xs font-semibold uppercase border-b border-slate-200">
+                        <tr>
+                            <th class="px-6 py-3.5 text-center w-16">No</th>
+                            <th class="px-6 py-3.5">Nama Siswa</th>
+                            <th class="px-6 py-3.5">Asal Sekolah</th>
+                            <th class="px-6 py-3.5 text-center w-24">L/P</th>
+                            <th class="px-6 py-3.5 text-right w-36">Jarak</th>
+                        </tr>
+                    </thead>
+                    <tbody id="ranking-table-body" class="divide-y divide-slate-100 text-sm text-slate-600">
+                        <tr>
+                            <td class="px-6 py-12 text-center text-slate-400" colspan="5">
+                                <div class="flex flex-col items-center justify-center gap-2">
+                                    <i class="fa-solid fa-spinner animate-spin text-2xl text-brand-600"></i>
+                                    <p class="font-medium text-xs">Memuat daftar peringkat...</p>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Main Controller Logic -->
+    <script>
+        // CSV Endpoint disediakan oleh pengguna
+        const CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTca1rpiESx_EDJ2psK2nbGDkNb2OzUruOzSVgz38zd4nkuy9Bdfq0twGibn5y2Io570AehiD931wZ3/pub?output=csv";
+
+        // Total Daya Tampung resmi sekolah
+        const TOTAL_KAPASITAS = 192;
+
+        // Fallback Mock Data cadangan interaktif
+        const MOCK_DATA = [
+            {"Timestamp": "2026-06-01", "No": "1", "Nama Lengkap": "ADITYA PRATAMA", "Jenis Kelamin": "L", "Asal Sekolah": "SDN 01 Jenang", "Jalur Pendaftaran": "Domisili", "Dummy": "", "Jarak Domisili": "120 m", "Nilai Akhir": "92.5"},
+            {"Timestamp": "2026-06-01", "No": "2", "Nama Lengkap": "ANISA FITRIANI", "Jenis Kelamin": "P", "Asal Sekolah": "SDN 02 Majenang", "Jalur Pendaftaran": "Afirmasi", "Dummy": "", "Jarak Domisili": "450 m", "Nilai Akhir": "88.0"},
+            {"Timestamp": "2026-06-01", "No": "3", "Nama Lengkap": "BAMBANG PAMUNGKAS", "Jenis Kelamin": "L", "Asal Sekolah": "SDN 01 Sindangsari", "Jalur Pendaftaran": "Prestasi", "Dummy": "", "Jarak Domisili": "1.2 km", "Nilai Akhir": "95.5"},
+            {"Timestamp": "2026-06-01", "No": "4", "Nama Lengkap": "CITRA LESTARI", "Jenis Kelamin": "P", "Asal Sekolah": "SDN 03 Jenang", "Jalur Pendaftaran": "Mutasi", "Dummy": "", "Jarak Domisili": "2.3 km", "Nilai Akhir": "75.2"},
+            {"Timestamp": "2026-06-01", "No": "5", "Nama Lengkap": "DEDI KURNIAWAN", "Jenis Kelamin": "L", "Asal Sekolah": "SDN 02 Majenang", "Jalur Pendaftaran": "Domisili", "Dummy": "", "Jarak Domisili": "85 m", "Nilai Akhir": "81.0"},
+            {"Timestamp": "2026-06-01", "No": "6", "Nama Lengkap": "ERIKA AMALIA", "Jenis Kelamin": "P", "Asal Sekolah": "SDN 01 Jenang", "Jalur Pendaftaran": "Domisili", "Dummy": "", "Jarak Domisili": "1.5 km", "Nilai Akhir": "89.5"},
+            {"Timestamp": "2026-06-01", "No": "7", "Nama Lengkap": "FARHAN MAULANA", "Jenis Kelamin": "L", "Asal Sekolah": "SDN 02 Majenang", "Jalur Pendaftaran": "Prestasi", "Dummy": "", "Jarak Domisili": "800 m", "Nilai Akhir": "95.5"}
+        ];
+
+        // Application State
+        let rawData = [];
+        let parsedHeaders = [];
+        let currentTab = 'domisili'; // 'domisili', 'afirmasi', 'prestasi', 'mutasi'
+
+        // Mapping Kolom Dinamis berdasarkan pencarian nama & toleransi index fisik
+        let colNames = {
+            gender: "",
+            path: "",
+            distance: "",
+            name: "",
+            school: "",
+            score: ""
+        };
+
+        // Kapasitas Kuota Resmi
+        const QUOTAS = {
+            domisili: 86,
+            afirmasi: 48,
+            prestasi: 48,
+            mutasi: 10
+        };
+
+        // Inisialisasi awal saat halaman siap dimuat
+        window.addEventListener('DOMContentLoaded', () => {
+            fetchAndParseData();
+            document.getElementById('btn-refresh').addEventListener('click', fetchAndParseData);
+            document.getElementById('ranking-search').addEventListener('input', () => {
+                renderRankingTable();
+            });
+        });
+
+        // Mengambil data dari Google Sheets CSV
+        function fetchAndParseData() {
+            showSyncStatus("loading", "Menghubungkan & mengambil data...");
+            
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 8000);
+
+            fetch(CSV_URL, { signal: controller.signal })
+                .then(response => {
+                    clearTimeout(timeoutId);
+                    if (!response.ok) {
+                        throw new Error("Respons HTTP gagal: " + response.status);
+                    }
+                    return response.text();
+                })
+                .then(csvText => {
+                    Papa.parse(csvText, {
+                        header: true,
+                        skipEmptyLines: 'greedy',
+                        complete: function(results) {
+                            if (results.data && results.data.length > 0) {
+                                // Membersihkan whitespace di ujung nama header
+                                rawData = results.data.map(row => {
+                                    const cleanedRow = {};
+                                    Object.keys(row).forEach(key => {
+                                        cleanedRow[key.trim()] = row[key];
+                                    });
+                                    return cleanedRow;
+                                });
+                                parsedHeaders = Object.keys(rawData[0]);
+                                detectKeyColumns();
+                                handleDataSuccess(false);
+                            } else {
+                                throw new Error("Data CSV kosong.");
+                            }
+                        },
+                        error: function(err) {
+                            throw new Error("Kesalahan penguraian CSV: " + err.message);
+                        }
+                    });
+                })
+                .catch(err => {
+                    console.warn("Menggunakan Mock-Data sebagai fallback karena:", err.message);
+                    useFallbackData(err.message);
+                });
+        }
+
+        // Jalankan Fallback jika terjadi kegagalan CORS/Offline
+        function useFallbackData(reason) {
+            rawData = MOCK_DATA;
+            parsedHeaders = Object.keys(rawData[0]);
+            detectKeyColumns();
+            handleDataSuccess(true, reason);
+        }
+
+        // Pemicu aksi sukses muat data
+        function handleDataSuccess(isFallback, reason = "") {
+            updateDashboardStats();
+            renderRankingTable();
+            
+            if (isFallback) {
+                showSyncStatus("fallback", "Mode Demo Teraktifkan");
+                showAlert(
+                    "warning",
+                    "Menggunakan Data Simulasi (Offline Mode)",
+                    `Sistem tidak dapat terhubung langsung ke Google Sheets karena batasan teknis/CORS (${reason}). Menampilkan data cadangan.`
+                );
+            } else {
+                showSyncStatus("success", "Sinkronisasi Berhasil");
+                closeAlert();
+            }
+        }
+
+        // Algoritma Auto-detecting yang sangat tangguh (Memprioritaskan nama kolom spesifik)
+        function detectKeyColumns() {
+            colNames = { gender: "", path: "", distance: "", name: "", school: "", score: "" };
+            
+            // Tahap 1: Pencarian berbasis kecocokan nama string yang ketat (Tahan dari offset / pergeseran kolom)
+            parsedHeaders.forEach((header) => {
+                const lower = header.toLowerCase().trim();
+                
+                // Cari Kolom Nama (Prioritas nama lengkap/siswa)
+                if (lower === 'nama lengkap' || lower === 'nama siswa' || lower === 'nama') {
+                    colNames.name = header;
+                }
+                // Cari Kolom Nilai Akhir (Prioritas 'nilai akhir', 'nilai')
+                if (lower === 'nilai akhir' || lower === 'nilai' || lower.includes('nilai akhir')) {
+                    colNames.score = header;
+                }
+                // Cari Kolom Jarak
+                if (lower === 'jarak' || lower === 'jarak domisili' || lower.includes('jarak')) {
+                    colNames.distance = header;
+                }
+                // Cari Gender
+                if (lower === 'jenis kelamin' || lower === 'gender' || lower === 'jk' || lower === 'l/p') {
+                    colNames.gender = header;
+                }
+                // Cari Jalur
+                if (lower === 'jalur pendaftaran' || lower === 'jalur' || lower.includes('jalur')) {
+                    colNames.path = header;
+                }
+                // Cari Asal Sekolah
+                if (lower === 'asal sekolah' || lower === 'sekolah' || lower.includes('sekolah')) {
+                    colNames.school = header;
+                }
+            });
+
+            // Tahap 2: Pencarian Longgar (Kecocokan Sebagian) jika belum terisi pada Tahap 1
+            parsedHeaders.forEach((header) => {
+                const lower = header.toLowerCase().trim();
+                
+                if (!colNames.name && (lower.includes('nama') || lower.includes('siswa') || lower.includes('pendaftar'))) {
+                    colNames.name = header;
+                }
+                if (!colNames.score && (lower.includes('nilai') || lower.includes('score') || lower.includes('akhir'))) {
+                    colNames.score = header;
+                }
+                if (!colNames.distance && (lower.includes('jarak') || lower.includes('dist'))) {
+                    colNames.distance = header;
+                }
+                if (!colNames.gender && (lower.includes('kelamin') || lower.includes('gender') || lower.includes('sex'))) {
+                    colNames.gender = header;
+                }
+                if (!colNames.path && (lower.includes('jalur') || lower.includes('pendaftaran') || lower.includes('skema'))) {
+                    colNames.path = header;
+                }
+                if (!colNames.school && (lower.includes('sekolah') || lower.includes('asal'))) {
+                    colNames.school = header;
+                }
+            });
+
+            // Tahap 3: Batas Pengaman Mutlak (Fisik Index) jika Google Sheets Anda tidak memiliki judul kolom standar
+            if (!colNames.name && parsedHeaders.length > 2) {
+                colNames.name = parsedHeaders[2]; // Kolom C
+            }
+            if (!colNames.distance && parsedHeaders.length > 7) {
+                colNames.distance = parsedHeaders[7]; // Kolom H
+            }
+            if (!colNames.score && parsedHeaders.length > 24) {
+                colNames.score = parsedHeaders[24]; // Kolom Y
+            }
+        }
+
+        // Konversi string jarak ke bentuk numerik agar dapat disortir secara presisi
+        function parseDistanceValue(val) {
+            if (val === undefined || val === null || val === '') return Infinity;
+            
+            const strVal = String(val).trim();
+            if (strVal.startsWith("#") || strVal.toUpperCase() === "VALUE") return Infinity;
+
+            let cleaned = strVal.replace(/[^0-9.,]/g, '').replace(',', '.');
+            let num = parseFloat(cleaned);
+            
+            if (isNaN(num)) return Infinity;
+
+            if (strVal.toLowerCase().includes('km')) {
+                num = num * 1000;
+            }
+
+            return num;
+        }
+
+        // Konversi nilai desimal ke bentuk desimal presisi matematis
+        function parseScoreValue(val) {
+            if (val === undefined || val === null || val === '') return -Infinity;
+            
+            const strVal = String(val).trim();
+            if (strVal.startsWith("#") || strVal.toUpperCase() === "VALUE") return -Infinity;
+
+            let cleaned = strVal.replace(/[^0-9.,-]/g, '').replace(',', '.');
+            let num = parseFloat(cleaned);
+            return isNaN(num) ? -Infinity : num;
+        }
+
+        // Navigasi Tab Jalur
+        function switchTab(tabId) {
+            currentTab = tabId;
+            
+            ['domisili', 'afirmasi', 'prestasi', 'mutasi'].forEach(id => {
+                const tabEl = document.getElementById(`tab-${id}`);
+                if (id === tabId) {
+                    tabEl.className = "flex-1 min-w-[120px] py-3.5 text-xs font-bold border-b-2 border-brand-600 text-brand-700 transition-all";
+                } else {
+                    tabEl.className = "flex-1 min-w-[120px] py-3.5 text-xs font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition-all";
+                }
+            });
+
+            renderRankingTable();
+        }
+
+        // Menggambar tabel pemeringkatan pendaftar
+        function renderRankingTable() {
+            const tableBody = document.getElementById('ranking-table-body');
+            tableBody.innerHTML = "";
+
+            const searchQuery = document.getElementById('ranking-search').value.toLowerCase().trim();
+
+            // 1. Ambil pendaftar yang sesuai jalur tab saat ini
+            let pathwayStudents = rawData.filter(row => {
+                if (!colNames.path) return false;
+                const p = String(row[colNames.path]).toLowerCase().trim();
+                
+                if (currentTab === 'domisili') return p.includes('domisili') || p.includes('zona');
+                if (currentTab === 'afirmasi') return p.includes('afirmasi');
+                if (currentTab === 'prestasi') return p.includes('prestasi');
+                if (currentTab === 'mutasi') return p.includes('mutasi') || p.includes('pindah') || p.includes('tugas');
+                return false;
+            });
+
+            // 2. Pemeringkatan data sesuai kriteria jalur
+            pathwayStudents.sort((a, b) => {
+                if (currentTab === 'prestasi') {
+                    // Aturan Jalur Prestasi: Urutan Nilai Terbesar, lalu Jarak Terdekat
+                    const scoreA = parseScoreValue(a[colNames.score]);
+                    const scoreB = parseScoreValue(b[colNames.score]);
+                    if (scoreB !== scoreA) {
+                        return scoreB - scoreA;
+                    }
+                }
+                
+                // Urutan standar: Jarak Terdekat (Kolom H)
+                const distA = parseDistanceValue(a[colNames.distance]);
+                const distB = parseDistanceValue(b[colNames.distance]);
+                return distA - distB;
+            });
+
+            // 3. Gambar baris-baris data ke dalam tabel
+            let visibleRows = 0;
+
+            pathwayStudents.forEach((student, index) => {
+                const rank = index + 1;
+                const name = colNames.name ? String(student[colNames.name]).toUpperCase() : "N/A";
+                const school = colNames.school ? student[colNames.school] : "-";
+                const gender = colNames.gender ? String(student[colNames.gender]).trim().toUpperCase() : "-";
+                
+                // Pembersihan string jarak
+                let distanceVal = "-";
+                if (colNames.distance && student[colNames.distance] !== undefined && student[colNames.distance] !== null) {
+                    const rawDist = String(student[colNames.distance]).trim();
+                    if (rawDist !== "" && !rawDist.startsWith("#") && rawDist.toUpperCase() !== "VALUE") {
+                        distanceVal = rawDist;
+                    }
+                }
+
+                // Filter Pencarian Nama Siswa
+                if (searchQuery !== "" && !name.toLowerCase().includes(searchQuery)) {
+                    return; 
+                }
+
+                visibleRows++;
+
+                // Menentukan Batasan Quota
+                const quotaLimit = QUOTAS[currentTab];
+                const isAccepted = rank <= quotaLimit;
+
+                // Gender Badge (L/P)
+                let genderBadge = gender;
+                if (gender.startsWith('L') || gender.includes('MALE') || gender.startsWith('PRIA')) {
+                    genderBadge = '<span class="text-sky-600 bg-sky-50 px-2 py-0.5 rounded text-xs border border-sky-100 font-bold"><i class="fa-solid fa-mars"></i> L</span>';
+                } else if (gender.startsWith('P') || gender.includes('FEMALE') || gender.startsWith('WANITA')) {
+                    genderBadge = '<span class="text-pink-600 bg-pink-50 px-2 py-0.5 rounded text-xs border border-pink-100 font-bold"><i class="fa-solid fa-venus"></i> P</span>';
+                }
+
+                // Baris diberi highlight hijau jika Lolos Sementara dan abu-abu jika Luar Kuota
+                const tr = document.createElement('tr');
+                tr.className = `hover:bg-slate-100 transition-colors duration-150 ${isAccepted ? 'bg-emerald-50/30' : 'bg-slate-100/30'}`;
+
+                // Membangun baris HTML tanpa kolom status yang kaku
+                tr.innerHTML = `
+                    <td class="px-6 py-3.5 text-center font-bold ${isAccepted ? 'text-emerald-700' : 'text-slate-400'}">${rank}</td>
+                    <td class="px-6 py-3.5 font-bold ${isAccepted ? 'text-slate-900' : 'text-slate-500'}">
+                        <div class="flex items-center gap-2">
+                            ${isAccepted ? '<i class="fa-solid fa-circle-check text-emerald-500 text-xs"></i>' : '<i class="fa-solid fa-circle-minus text-slate-300 text-xs"></i>'}
+                            ${name}
+                        </div>
+                    </td>
+                    <td class="px-6 py-3.5 ${isAccepted ? 'text-slate-600' : 'text-slate-400'}">${school}</td>
+                    <td class="px-6 py-3.5 text-center">${genderBadge}</td>
+                    <td class="px-6 py-3.5 text-right font-mono font-semibold ${isAccepted ? 'text-slate-700' : 'text-slate-400'}">${distanceVal}</td>
+                `;
+
+                tableBody.appendChild(tr);
+            });
+
+            if (visibleRows === 0) {
+                tableBody.innerHTML = `
+                    <tr>
+                        <td class="px-6 py-12 text-center text-slate-400" colspan="5">
+                            <div class="flex flex-col items-center justify-center gap-2">
+                                <i class="fa-solid fa-folder-open text-3xl text-slate-300"></i>
+                                <p class="font-medium text-xs">Tidak ada data pendaftar pada jalur ini.</p>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }
+        }
+
+        // Memperbarui indikator status kuota dan statistik ringkasan
+        function updateDashboardStats() {
+            const total = rawData.length;
+            document.getElementById('stat-total').textContent = total;
+
+            let maleCount = 0;
+            let femaleCount = 0;
+
+            let pathCounts = {
+                domisili: 0,
+                afirmasi: 0,
+                prestasi: 0,
+                mutasi: 0
+            };
+
+            rawData.forEach(row => {
+                // Perhitungan Laki-laki / Perempuan
+                if (colNames.gender) {
+                    const g = String(row[colNames.gender]).trim().toUpperCase();
+                    if (g.startsWith('L') || g.includes('MALE') || g.startsWith('PRIA')) {
+                        maleCount++;
+                    } else if (g.startsWith('P') || g.startsWith('W') || g.includes('FEMALE') || g.startsWith('WANITA')) {
+                        femaleCount++;
+                    }
+                }
+
+                // Perhitungan Pembagian Jalur
+                if (colNames.path) {
+                    const p = String(row[colNames.path]).toLowerCase().trim();
+                    if (p.includes('domisili') || p.includes('zona')) {
+                        pathCounts.domisili++;
+                    } else if (p.includes('afirmasi')) {
+                        pathCounts.afirmasi++;
+                    } else if (p.includes('prestasi')) {
+                        pathCounts.prestasi++;
+                    } else if (p.includes('mutasi') || p.includes('pindah') || p.includes('tugas')) {
+                        pathCounts.mutasi++;
+                    }
+                }
+            });
+
+            document.getElementById('stat-male').textContent = maleCount;
+            document.getElementById('stat-female').textContent = femaleCount;
+
+            const malePct = ((maleCount / TOTAL_KAPASITAS) * 100).toFixed(1);
+            const femalePct = ((femaleCount / TOTAL_KAPASITAS) * 100).toFixed(1);
+
+            document.getElementById('stat-male-pct').textContent = `${malePct}% dari total daya tampung (192)`;
+            document.getElementById('stat-female-pct').textContent = `${femalePct}% dari total daya tampung (192)`;
+
+            // Pembaruan Progress Bar Kapasitas secara Dinamis
+            Object.keys(QUOTAS).forEach(key => {
+                const count = pathCounts[key];
+                const quotaLimit = QUOTAS[key];
+                const percentage = Math.min(Math.round((count / quotaLimit) * 100), 100);
+
+                const countEl = document.getElementById(`quota-${key}-count`);
+                const barEl = document.getElementById(`quota-${key}-bar`);
+                const pctEl = document.getElementById(`quota-${key}-pct`);
+
+                if (countEl) countEl.textContent = count;
+                if (barEl) {
+                    barEl.style.width = `${percentage}%`;
+                    if (percentage >= 100) {
+                        barEl.className = "bg-rose-600 h-2 rounded-full transition-all duration-500";
+                    } else if (percentage >= 80) {
+                        barEl.className = "bg-amber-500 h-2 rounded-full transition-all duration-500";
+                    } else {
+                        barEl.className = key === 'domisili' ? "bg-blue-600 h-2 rounded-full transition-all duration-500" :
+                                          key === 'afirmasi' ? "bg-purple-600 h-2 rounded-full transition-all duration-500" :
+                                          key === 'prestasi' ? "bg-amber-500 h-2 rounded-full transition-all duration-500" :
+                                                               "bg-emerald-600 h-2 rounded-full transition-all duration-500";
+                    }
+                }
+                if (pctEl) {
+                    pctEl.textContent = `${percentage}% Terisi (${count}/${quotaLimit})`;
+                    if (count > quotaLimit) {
+                        pctEl.innerHTML = `<span class="text-rose-600 font-bold">Penuh (+${count - quotaLimit})</span>`;
+                    }
+                }
+            });
+        }
+
+        // Tampilan status sinkronisasi server Google Sheets
+        function showSyncStatus(type, text) {
+            const statusEl = document.getElementById('sync-status');
+            statusEl.className = "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border";
+            
+            if (type === "loading") {
+                statusEl.classList.add("bg-amber-500/10", "text-amber-200", "border-amber-500/30");
+                statusEl.innerHTML = `<i class="fa-solid fa-spinner animate-spin"></i> ${text}`;
+            } else if (type === "success") {
+                statusEl.classList.add("bg-emerald-500/10", "text-emerald-200", "border-emerald-500/30");
+                statusEl.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-400"></i> ${text}`;
+            } else if (type === "fallback") {
+                statusEl.classList.add("bg-orange-500/10", "text-orange-200", "border-orange-500/30");
+                statusEl.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-orange-400"></i> ${text}`;
+            }
+        }
+
+        // Peringatan kesalahan koneksi
+        function showAlert(type, title, desc) {
+            const box = document.getElementById('alert-box');
+            const icon = document.getElementById('alert-icon');
+            const titleEl = document.getElementById('alert-title');
+            const descEl = document.getElementById('alert-desc');
+
+            box.className = "mb-6 p-4 rounded-xl border flex items-start gap-3 transition-all";
+            
+            if (type === "warning") {
+                box.classList.add("bg-amber-50", "text-amber-800", "border-amber-200");
+                icon.innerHTML = '<i class="fa-solid fa-triangle-exclamation text-amber-600"></i>';
+            } else if (type === "error") {
+                box.classList.add("bg-rose-50", "text-rose-800", "border-rose-200");
+                icon.innerHTML = '<i class="fa-solid fa-circle-exclamation text-rose-600"></i>';
+            }
+
+            titleEl.textContent = title;
+            descEl.textContent = desc;
+            box.classList.remove('hidden');
+        }
+
+        function closeAlert() {
+            document.getElementById('alert-box').classList.add('hidden');
+        }
+    </script>
+</body>
+</html>
